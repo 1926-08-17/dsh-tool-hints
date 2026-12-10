@@ -1,0 +1,4 @@
+- insert:
+    - id: tool-hints
+      name: dsh-tool-hints
+      config: {}

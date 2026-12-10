@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "工具使用提醒",
+    "description": "向全局系统提示词注入两行工具使用提醒：Python 强制走 uv/uvx（避开 Microsoft Store 假 python 桩），GitHub 建议用 gh CLI、必要时走 Clash 代理并注意下载体积。提示文本存放在插件目录下的 hints.md，直接编辑即可，下一次模型调用生效，无需重启。同一份包也可作为 ZCode 插件安装，读取同一份 hints.md。"
+  }
+}

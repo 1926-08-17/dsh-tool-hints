@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tool usage hints",
+    "description": "Injects two global system-prompt reminders: Python must go through uv/uvx (a bare python on this machine hits the Microsoft Store stub), and GitHub is best driven through the gh CLI, over a Clash proxy when direct access fails, with download size checked first. The prompt text lives in an editable hints.md beside the plugin, so editing it changes what the model sees on its next step without a restart. The same package also installs as a ZCode plugin reading the same hints.md."
+  }
+}

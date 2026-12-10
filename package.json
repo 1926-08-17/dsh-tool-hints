@@ -1,0 +1,48 @@
+{
+  "name": "dsh-tool-hints",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Injects one global system-prompt reminder about how to use the tools installed on this machine (uv/uvx for Python, gh for GitHub, and any hint the user adds). The text lives in an editable hints.md beside the package. One package, two hosts: a DSH plugin (index.js) and a ZCode plugin (.zcode-plugin, SessionStart hook), both reading the same hints.md.",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "probe.js",
+    "render.js",
+    "hints.md",
+    "cordis.patch.yml",
+    "locale/en.json",
+    "locale/zh.json",
+    "icon.svg",
+    "README.md",
+    ".zcode-plugin/plugin.json",
+    "hooks/hooks.json",
+    "scripts/session-start.mjs",
+    "marketplace.json"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "zcode",
+    "zcode-plugin",
+    "system-prompt",
+    "hints",
+    "uv",
+    "gh"
+  ],
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "license": "MIT"
+}

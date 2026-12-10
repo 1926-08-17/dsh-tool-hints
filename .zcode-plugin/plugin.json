@@ -1,0 +1,8 @@
+{
+  "name": "dsh-tool-hints",
+  "version": "3.0.0",
+  "description": "Injects one global reminder about the tools installed on this machine (uv/uvx for Python, gh for GitHub, and any hint you add) at session start. The text lives in an editable hints.md beside the plugin; the same package also runs as a DSH (DeepSeek Harness) plugin.",
+  "author": {
+    "name": "bjyuanhao"
+  }
+}

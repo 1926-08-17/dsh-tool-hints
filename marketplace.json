@@ -1,0 +1,30 @@
+{
+  "name": "dsh-tool-hints",
+  "description": "Single-plugin market for dsh-tool-hints, a tool-usage hints plugin that runs on both DSH (DeepSeek Harness) and ZCode from one repository.",
+  "plugins": [
+    {
+      "name": "dsh-tool-hints",
+      "source": ".",
+      "version": "3.0.0",
+      "description": "Injects a global reminder about the tools installed on this machine (uv/uvx for Python, gh for GitHub, and any hint you add) plus an automatic environment snapshot (node/npm/uv/cargo/fnm/gh versions and the system proxy state). The text lives in an editable hints.md beside the plugin.",
+      "displayName": "Tool usage hints",
+      "displayName_i18n": {
+        "zh-CN": "工具使用提醒"
+      },
+      "description_i18n": {
+        "zh-CN": "会话开始时注入一条全局工具使用提醒：Python 强制走 uv/uvx（避开 Microsoft Store 假 python 桩），GitHub 建议用 gh CLI、必要时走 Clash 代理并注意下载体积。提示文本存放在插件目录下的 hints.md，可直接编辑。"
+      },
+      "category": "developer-tools",
+      "tags": [
+        "dsh",
+        "zcode",
+        "system-prompt",
+        "hints",
+        "uv",
+        "gh"
+      ],
+      "repository": "https://github.com/1926-08-17/dsh-tool-hints.git",
+      "license": "MIT"
+    }
+  ]
+}
