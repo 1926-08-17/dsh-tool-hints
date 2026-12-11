@@ -23,6 +23,7 @@ async function capture(config) {
   let registered = null
   const ctx = {
     logger,
+    on: () => () => {},
     inject(services, cb) {
       cb({
         effect(fn) {
@@ -108,6 +109,9 @@ const crlf = await capture({ hintsPath: home })
 check('CRLF normalised to LF', !crlf.text().includes('\r') && crlf.text().split('\n').length === 3, JSON.stringify(crlf.text()))
 
 // 10. SessionStart hook as a real child process (cwd elsewhere, env controlled)
+//     DSH_TOOL_HINTS_PROBE=0 isolates the hints-only contract; the snapshot
+//     has its own checks below (it appends a renderInitial block, and the
+//     probe spawns real binaries, so it must not leak into the text checks).
 const baseEnv = { ...process.env }
 delete baseEnv.DSH_TOOL_HINTS_FILE
 const runHook = (env = {}) =>
@@ -128,7 +132,7 @@ const strict = (out) => {
   }
 }
 
-const shipped = runHook()
+const shipped = runHook({ DSH_TOOL_HINTS_PROBE: '0' })
 check('hook exits 0 on the shipped hints', shipped.status === 0, `status ${shipped.status}`)
 const shippedShape = strict(shipped.stdout)
 check('hook stdout is the strict protocol object',
@@ -140,16 +144,23 @@ check('hook writes nothing to stderr on success', shipped.stderr === '', JSON.st
 
 const custom = join(tmp, 'custom.md')
 writeFileSync(custom, '# from env\nbody\n')
-const viaEnv = strict(runHook({ DSH_TOOL_HINTS_FILE: custom }).stdout)
+const viaEnv = strict(runHook({ DSH_TOOL_HINTS_FILE: custom, DSH_TOOL_HINTS_PROBE: '0' }).stdout)
 check('hook honours DSH_TOOL_HINTS_FILE like DSH does', viaEnv.text === '# from env\nbody', JSON.stringify(viaEnv.text))
 
 writeFileSync(custom, '   \n')
-const blank = runHook({ DSH_TOOL_HINTS_FILE: custom })
+const blank = runHook({ DSH_TOOL_HINTS_FILE: custom, DSH_TOOL_HINTS_PROBE: '0' })
 check('blank hints -> empty stdout (no side effect), exit 0', blank.stdout === '' && blank.status === 0, JSON.stringify(blank.stdout))
 
-const gone = runHook({ DSH_TOOL_HINTS_FILE: join(tmp, 'gone.md') })
+const gone = runHook({ DSH_TOOL_HINTS_FILE: join(tmp, 'gone.md'), DSH_TOOL_HINTS_PROBE: '0' })
 check('missing hints -> empty stdout, exit 0', gone.stdout === '' && gone.status === 0, `status ${gone.status}`)
 check('missing hints -> one warning on stderr', (gone.stderr.match(/cannot read hints/g) ?? []).length === 1, JSON.stringify(gone.stderr.trim()))
+
+// 11. The snapshot half of the hook: shipped hints + renderInitial, joined.
+const snap = strict(runHook().stdout)
+check('hook with probe emits hints + snapshot', snap.text === `${full}\n\n${undefined}` ? false
+  : snap.text?.startsWith(full) && snap.text.includes('<environment_snapshot>'), `${snap.text?.length} chars`)
+check('hook snapshot uses the initial template', snap.text?.includes('Environment snapshot of this machine, taken at session start.'), '')
+check('hook snapshot survives a failed probe', strict(runHook({ DSH_TOOL_HINTS_PROBE: '0' }).stdout).text === full, '')
 
 rmSync(tmp, { recursive: true, force: true })
 console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`)

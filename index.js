@@ -30,6 +30,7 @@
  */
 
 import { readFileSync, statSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -196,54 +197,66 @@ export async function apply(ctx, config) {
   const probeTtlMs = Number.isFinite(Number(config?.probeTtlMs)) ? Number(config.probeTtlMs) : undefined
 
   if (probeEnabled) {
-    ctx.inject(['agent'], async (actx) => {
-      try {
-        actx.effect(() => {
-          /** Last digest this plugin published per agent. */
-          const lastPublished = new WeakMap()
-          /** Previous per-agent entries, for the change anchor diff. */
-          const previousEntries = new WeakMap()
-          const listener = async ({ agent, signal }, next) => {
-            const decision = await next()
-            if (decision.kind === 'reject') return decision
-            signal.throwIfAborted()
+    try {
+      // NOTE: registered on ctx directly, NOT behind ctx.inject(['agent']).
+      // No cordis service named 'agent' exists (the real ones are 'agents'
+      // and 'agentLoop'); a ctx.inject(['agent'], …) fiber stays PENDING
+      // forever and the listener below never registers — which is exactly
+      // why v3.0.0 never published a snapshot. 'agent/pre-step' is an
+      // agent-scoped event: the scope filter delivers it per agent, so a
+      // top-level registration serves every agent without a service dep.
+      /** Last digest this plugin published per agent. */
+      const lastPublished = new WeakMap()
+      /** Previous per-agent entries, for the change anchor diff. */
+      const previousEntries = new WeakMap()
+      const listener = async ({ agent, signal }, next) => {
+        const decision = await next()
+        if (decision.kind === 'reject') return decision
+        signal.throwIfAborted()
 
-            let data
-            try {
-              data = await probeEnvironment({ ttlMs: probeTtlMs })
-            } catch (error) {
-              // A failed probe must never break the step.
-              logger.warn?.(`${tag} environment probe failed: ${error?.message ?? error}`)
-              return decision
-            }
+        let data
+        try {
+          data = await probeEnvironment({ ttlMs: probeTtlMs })
+        } catch (error) {
+          // A failed probe must never break the step.
+          logger.warn?.(`${tag} environment probe failed: ${error?.message ?? error}`)
+          return decision
+        }
 
-            const digest = digestEntries(data.entries)
-            const previousDigest = lastPublished.get(agent)
-            if (previousDigest === digest) return decision
-            lastPublished.set(agent, digest)
+        const digest = digestEntries(data.entries)
+        const previousDigest = lastPublished.get(agent)
+        if (previousDigest === digest) return decision
+        lastPublished.set(agent, digest)
 
-            // The change anchor is data derived at render time, never part
-            // of the digest: `previous` lives on the last *sent* entries.
-            const previous = previousEntries.get(agent)
-            previousEntries.set(agent, data.entries)
+        // The change anchor is data derived at render time, never part
+        // of the digest: `previous` lives on the last *sent* entries.
+        const previous = previousEntries.get(agent)
+        previousEntries.set(agent, data.entries)
 
-            const text = previous === undefined
-              ? renderInitial(data.entries)
-              : renderReplacement(data.entries, diffEntries(previous, data.entries))
+        const text = previous === undefined
+          ? renderInitial(data.entries)
+          : renderReplacement(data.entries, diffEntries(previous, data.entries))
 
-            decision.messages.push({
-              role: 'user',
-              content: [{ type: 'text', text }],
-            })
-            return decision
-          }
-
-          actx.on('agent/pre-step', listener, 'dsh-tool-hints: environment snapshot')
-        }, 'dsh-tool-hints: environment snapshot publication')
-        logger.info?.(`${tag} environment snapshot active (agent/pre-step, ttl ${probeTtlMs ?? '10min'})`)
-      } catch (error) {
-        logger.warn?.(`${tag} snapshot registration failed: ${error?.message ?? error}`)
+        // NEVER push a bare { role, content } object. A user/message event
+        // must carry a stable `id` and a `source` with a non-empty `kind`:
+        // the append path accepts a bare message, but session resume runs
+        // assertMessageEventShape() on every seeded event and rejects the
+        // WHOLE log ("lacks an identified message" / "invalid source"),
+        // bricking the session. A randomUUID id + producer kind makes the
+        // event replay-safe and lets UI consumers identify the producer.
+        decision.messages.push({
+          role: 'user',
+          id: randomUUID(),
+          content: [{ type: 'text', text }],
+          source: { kind: 'tool-hints' },
+        })
+        return decision
       }
-    })
+
+      ctx.on('agent/pre-step', listener, 'dsh-tool-hints: environment snapshot')
+      logger.info?.(`${tag} environment snapshot active (agent/pre-step, ttl ${probeTtlMs ?? '10min'})`)
+    } catch (error) {
+      logger.warn?.(`${tag} snapshot registration failed: ${error?.message ?? error}`)
+    }
   }
 }
