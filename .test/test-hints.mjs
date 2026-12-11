@@ -51,18 +51,44 @@ const check = (label, ok, extra = '') => {
   }
   await mod.apply(ctx, {})
   const signal = new AbortController().signal
+  // Minimal fake of the session contract snapshotHistory() reads (v4.1.0):
+  // a contiguous event log, a current length, and the visible-window seq set.
+  // `commit` plays the host: a pushed tool-hints message is appended as a
+  // user/message event whose seq lands in surface.nodes (still visible).
+  const makeAgent = () => {
+    const session = {
+      seq: 0,
+      events: [],
+      eventAt(index) { return this.events[index] },
+      surface: { nodes: [] },
+    }
+    return { session }
+  }
+  const commit = (agent, decision) => {
+    for (const message of decision.messages ?? []) {
+      if (message.source?.kind !== 'tool-hints') continue
+      const seq = agent.session.seq++
+      agent.session.events.push({ type: 'user/message', seq, data: { source: message.source } })
+      agent.session.surface.nodes.push(seq)
+    }
+  }
   const step = (agent, n) => listener({ agent, messages: [], signal, turn: 1, step: n, modelSelection: {} }, async () => ({ kind: 'enter', messages: [] }))
-  const agent = {}
-  const first = await step(agent, 1)
+  const stepAndCommit = async (agent, n) => {
+    const decision = await step(agent, n)
+    if (decision.kind !== 'reject') commit(agent, decision)
+    return decision
+  }
+  const agent = makeAgent()
+  const first = await stepAndCommit(agent, 1)
   const pushed = first.messages.filter((message) => message.source?.kind === 'tool-hints')
   check('first step publishes one snapshot', first.kind === 'enter' && pushed.length === 1, `${pushed.length} snapshot(s)`)
   // Resume safety (dsh-session assertMessageEventShape): non-empty string id,
   // role user, non-empty source.kind, array content.
   check('snapshot message is resume-safe', typeof pushed[0]?.id === 'string' && pushed[0].id !== '' && pushed[0].role === 'user' && Array.isArray(pushed[0].content), JSON.stringify(Object.keys(pushed[0] ?? {})))
   check('snapshot text is the initial template', pushed[0]?.content?.[0]?.text?.includes('Environment snapshot of this machine, taken at session start.') ?? false)
-  const same = await step(agent, 2)
+  const same = await stepAndCommit(agent, 2)
   check('unchanged facts do not re-publish', same.messages.length === 0, `${same.messages.length} message(s)`)
-  const other = await step({}, 1)
+  const other = await stepAndCommit(makeAgent(), 1)
   check('digest is tracked per agent', other.messages.length === 1, `${other.messages.length} message(s)`)
   const rejected = await listener({ agent, messages: [], signal, turn: 1, step: 3, modelSelection: {} }, async () => ({ kind: 'reject' }))
   check('a rejected step passes through untouched', rejected.kind === 'reject' && rejected.messages === undefined, JSON.stringify(rejected))
