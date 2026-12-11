@@ -111,3 +111,21 @@ test('replacement template: zero changes still renders the replaces declaration'
   const text = renderReplacement(base, [])
   assert.match(text, /Environment changed\. This snapshot replaces/)
 })
+
+test('digest: the incomplete flag participates', () => {
+  const complete = digestEntries(base, false)
+  const incomplete = digestEntries(base, true)
+  assert.notEqual(complete, incomplete, 'recovery from a failed probe must change the digest')
+  assert.equal(complete, digestEntries(base))
+})
+
+test('templates: an incomplete snapshot carries an explicit warning', () => {
+  const initial = renderInitial(base, { incomplete: true })
+  assert.match(initial, /incomplete/i)
+  assert.match(initial, /Do not treat `unknown`/)
+  const replacement = renderReplacement(base, [], { incomplete: true })
+  assert.match(replacement, /incomplete/i)
+  // Complete snapshots stay clean.
+  assert.doesNotMatch(renderInitial(base), /incomplete/i)
+  assert.doesNotMatch(renderReplacement(base, []), /incomplete/i)
+})

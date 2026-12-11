@@ -5,7 +5,7 @@
     {
       "name": "dsh-tool-hints",
       "source": ".",
-      "version": "4.0.1",
+      "version": "4.1.0",
       "description": "Publishes a durable environment snapshot (node/npm/uv/cargo/fnm/gh versions and the system proxy state) to the model as a user message — at session start and again whenever a fact changes.",
       "displayName": "Environment snapshot",
       "displayName_i18n": {

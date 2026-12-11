@@ -1,6 +1,6 @@
 {
   "name": "dsh-tool-hints",
-  "version": "4.0.1",
+  "version": "4.1.0",
   "description": "Publishes a durable environment snapshot (node/npm/uv/cargo/fnm/gh versions and the system proxy state) to the model as user-message context at session start. The same package also runs as a DSH (DeepSeek Harness) plugin that additionally re-publishes whenever an environment fact changes.",
   "author": {
     "name": "bjyuanhao"

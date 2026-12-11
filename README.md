@@ -22,11 +22,25 @@ Each fact reads as a version string, or `not installed` (command missing), or `u
 
 ## How it publishes
 
-A digest over the structured facts (never over rendered prose) decides whether to send. The first step of an agent gets the initial template; a later step only gets a message when a fact actually changed, and that message is a full replacement snapshot with a one-line change anchor (`uv updated: 0.9.21 → 0.9.22`). Wording edits to the templates never trigger a resend. The ZCode half appends the initial-template snapshot to the `SessionStart` `additionalContext`; being a one-shot hook it cannot observe mid-session changes — those land on the next session start.
+A digest over the structured facts (never over rendered prose) decides whether to send. The first step of an agent gets the initial template; a later step only gets a message when a fact actually changed, and that message is a full replacement snapshot with a one-line change anchor (`uv updated: 0.9.21 → 0.9.22`). Wording edits to the templates never trigger a resend.
+
+The publication rules mirror the official skill-catalog plugin (`@deepseek-ai/dsh-tool-skill`):
+
+| Situation | Behaviour |
+|---|---|
+| First publish | initial template, one durable `user/message` |
+| Unchanged facts, still visible | silence (the digest matches the visible snapshot) |
+| Snapshot evicted from the model-visible window (compaction / truncation) | re-publish the full snapshot — the model never loses the environment facts |
+| A fact changed | full replacement with the change anchor and a "replaces every earlier snapshot" declaration |
+| Any probe failed (a value is `unknown`) | the snapshot is marked `incomplete`, renders an explicit warning, and the flag participates in the digest — recovery publishes exactly one further replacement |
+
+The ZCode half appends the initial-template snapshot to the `SessionStart` `additionalContext`; being a one-shot hook it cannot observe mid-session changes — those land on the next session start.
 
 **Turning it off / tuning.** Row config `probe: false` (or `probeTtlMs`) in `cordis.patch.yml` on DSH; `DSH_TOOL_HINTS_PROBE=0` on either host. A failed probe never breaks a step or a session start: the snapshot just goes missing.
 
-Tests: `node --test test/probe.test.mjs test/render.test.mjs test/package.test.mjs` — stub-binary probes for parsing/ENOENT/timeout/TTL, digest/diff/template unit tests, and packaging checks (hook registration, `files` entries, version agreement).
+Tests: `node --test test/probe.test.mjs test/render.test.mjs test/package.test.mjs test/history.test.mjs` — stub-binary probes for parsing/ENOENT/timeout/TTL, digest/diff/template unit tests, the four publication rules driven through a fake agent/session, and packaging checks (hook registration, `files` entries, version agreement).
+
+Developer handover: [notes/zcode-plugin-integration.md](./notes/zcode-plugin-integration.md) documents the ZCode-side integration contract, the no-breakage checklist, and copy-paste verification recipes.
 
 ## History (v3 → v4)
 

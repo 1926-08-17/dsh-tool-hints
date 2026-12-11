@@ -165,3 +165,65 @@
 4. **assume-unchanged 陷阱**（本次额外发现）：仓库所有文件曾被 `git update-index
    --assume-unchanged` 标记，导致所有修改在 `git status`/`git diff` 里隐形。排查
    "改了但 git 看不见"先跑 `git ls-files -v | grep '^[a-z]'`。
+
+## 8. 官方参照实现：`@deepseek-ai/dsh-tool-skill`（2026-12-11 补记）
+
+本插件（dsh-tool-hints v4）的设计与 DSH 官方 skill-catalog 插件逐点同构。
+源码：`deepseek-harness` 仓库 `packages/skill/tool-skill/src/index.ts`
+（本地安装对应 `app.asar/dsh/node_modules/@deepseek-ai/dsh-tool-skill/src/index.ts`）。
+
+### 8.1 同构点对照
+
+| 环节 | tool-skill（官方） | tool-hints（本插件） |
+|---|---|---|
+| 钩子 | `ctx.on('agent/pre-step', …)` ×2 | `ctx.on('agent/pre-step', …)` ×1 |
+| 数据源 | `ctx.skills.snapshot()` | `probeEnvironment()`（版本+代理） |
+| 摘要 | `digestCatalogEntries`：逐 entry `JSON.stringify` + incomplete 标志 → SHA-256 | `digestEntries`：同技巧，SHA-256(结构化 entries) |
+| 摘要口径 | **哈希结构化事实，不哈希渲染文本** → 模板改版不误触发 | 同 |
+| 首次渲染 | `renderCatalogMessage` | `renderInitial` |
+| 变更渲染 | `renderCatalogUpdate`（"…replaces every earlier available-skills list…"） | `renderReplacement`（锚点+全量快照+"replaces"声明） |
+| 不变时 | 静默 | 静默 |
+| 降级 | 空目录/`incomplete` 仍有明确文案 | 探测失败记 `unknown`，不报假迁移 |
+
+关键佐证：官方也用"**渲染时才从 diff 派生锚点，锚点不参与摘要**"的做法，
+以及"`append` 成功 ≠ 安全，消息必须带 `id` + `source.kind`"（我们的 Bug 2 教训
+在官方实现里同样成立——它统一走 `createUserMessage`）。
+
+### 8.2 官方有、我们此前缺的两个机制 —— v4.1.0 已补齐
+
+1. **可见性追踪 + 挤出补发**（tool-skill :230-265、`catalogHistory` :391-408）：
+   官方每步反向扫描 surface 历史找上一条 catalog 消息，用 `agent.session.surface.nodes`
+   判断它是否仍在可见窗口内；摘要没变但消息已被压缩/截断挤出 surface 时，
+   **自动重新发布**，保证模型视野里始终有一份目录。
+   → v4.1.0 起已实现（`index.js` 的 `snapshotHistory`）：挤出后下一轮
+     pre-step 重发同事实快照。挤出只缩小可见窗口，旧快照仍在历史里
+     （`published: true`），补发走替换模板、零变更锚点——模型拿回完整快照。
+2. **失败显式化**（`incomplete` 标志）：官方探测失败时目录带
+   `incomplete: true` + 明确警告文案（"Skill discovery is incomplete…"），
+   并把 incomplete 参与摘要（恢复→触发一次带说明的替换）。
+   → v4.1.0 起已实现：任何探测结果为 `unknown` → `incomplete: true` +
+     "Environment discovery is incomplete…" 警告行；incomplete 参与
+     digest，恢复后恰好触发一次替换消息。
+
+实现规格见 [v4.1-spec.md](./v4.1-spec.md)；行为由 `test/history.test.mjs`
+（首发/挤出补发/变更重发/失败显式化/恢复）驱动验证。
+
+### 8.3 注入文本模板（官方 catalog，供对照）
+
+```
+<system-reminder>
+A skill is a reusable set of task-specific instructions. The following
+skills are available in this session:
+
+<available_skills>
+- `name`: description（截断至 catalogDescriptionMaxLength，默认 500）
+</available_skills>
+
+If the user names a skill, or the task clearly matches a skill's
+description, call the `skill` tool with the exact skill name before
+taking task actions. …
+</system-reminder>
+```
+
+替换版开头锚点："The available skill catalog changed. This complete
+catalog replaces every earlier available-skills list in this session:"。
