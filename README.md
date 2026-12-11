@@ -1,11 +1,6 @@
 # dsh-tool-hints
 
-Injects **two lines of global system-prompt reminder** about the tools installed on this machine:
-
-1. **Python — mandatory.** Always go through `uv run` / `uvx`; never call bare `python`, `python3`, or `pip`. The `python` on this machine's PATH resolves to the Microsoft Store stub app-alias, which opens the Store or fails outright instead of running an interpreter.
-2. **GitHub — advisory.** Prefer the `gh` CLI over hand-rolled HTTP, fall back to the Clash proxy (`127.0.0.1:7897`) when direct access fails, and check the size before cloning or downloading so a huge repo does not eat the time budget.
-
-The prompt text is **not** compiled into the JavaScript. It lives in [`hints.md`](./hints.md) beside the plugin, and the plugin re-reads it at run time, so **editing that file changes what the model sees — no reinstall.**
+Injects **one editable block of global system-prompt reminder** about the tools installed on this machine. What exactly it says is up to you — the text is **not** compiled into the JavaScript. It lives in [`hints.md`](./hints.md) beside the plugin, and the plugin re-reads it at run time, so **editing that file changes what the model sees — no reinstall.**
 
 **One package, two hosts.** The same repository is both a DSH (DeepSeek Harness) plugin and a ZCode plugin, and both read the same `hints.md` through the same reader:
 
@@ -99,7 +94,7 @@ The repository root is also a single-plugin marketplace ([`marketplace.json`](./
 
 2. **Personal → dsh-tool-hints → Tool usage hints → Install.** New plugins are enabled by default; **Settings → Plugins** manages it afterwards.
 
-3. Create a new task and ask what the tool hints say about `python`; a correct answer says to use `uv run`/`uvx` and mentions the Microsoft Store stub.
+3. Create a new task and confirm the model sees the current `hints.md` text.
 
 Without network access to GitHub, add a local checkout instead: paste the directory of a `git clone` of this repository as the marketplace source. The installed plugin is a copy of that checkout; `git pull` in it and then refresh the market.
 
@@ -148,7 +143,7 @@ Global: every agent and every session in the profile, main agent and delegated s
 
 - DSH: `Plugins` shows the row **Tool usage hints** / **工具使用提醒** as active.
 - ZCode: **Settings → Hooks** lists a read-only `SessionStart` entry pointing at `scripts/session-start.mjs` under the installed plugin.
-- Either host: start a new session and ask what the tool hints say about `python`; the answer uses `uv run`/`uvx` and mentions the Microsoft Store stub.
+- Either host: start a new session and confirm the model sees the current `hints.md` text.
 - Either host: run `node .test/test-hints.mjs` from the package root — it exercises the reader for both halves, including the hook's stdout contract.
 
 ## License

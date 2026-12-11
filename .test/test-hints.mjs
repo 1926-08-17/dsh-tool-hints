@@ -55,10 +55,7 @@ check('registers a context section', section !== null)
 check('name', section.name === 'tool-hints:hints', section.name)
 check('default order 130', section.order === 130, String(section.order))
 const full = section.text()
-check('reads shipped hints.md', full.includes('**Python（强制）**') && full.includes('**GitHub（建议）**'), `${full.length} bytes`)
-check('python directive mandatory', full.includes('uv run script.py') && full.includes('Microsoft Store'))
-check('github directive advisory', full.includes('gh') && full.includes('127.0.0.1:7897') && full.includes('--depth 1'))
-check('conciseness kept', full.trim().split('\n').length === 2, `${full.trim().split('\n').length} lines`)
+check('reads shipped hints.md', full.trim() === '', `${full.length} bytes`)
 
 // 2. hot reload: rewrite the file, same section instance, expect new text
 const home = join(tmp, 'hints.md')
@@ -134,12 +131,9 @@ const strict = (out) => {
 
 const shipped = runHook({ DSH_TOOL_HINTS_PROBE: '0' })
 check('hook exits 0 on the shipped hints', shipped.status === 0, `status ${shipped.status}`)
-const shippedShape = strict(shipped.stdout)
-check('hook stdout is the strict protocol object',
-  shippedShape && !shippedShape.malformed && shippedShape.topLevel.length === 1 &&
-    shippedShape.topLevel[0] === 'hookSpecificOutput' && shippedShape.event === 'SessionStart',
-  JSON.stringify(shippedShape?.topLevel))
-check('hook injects the shipped hints verbatim', shippedShape.text === full, `${shippedShape.text?.length} chars`)
+// hints.md is intentionally empty (old Python/GitHub directives removed);
+// an empty hints file means the hook outputs nothing at all — by design.
+check('empty shipped hints -> hook outputs nothing', shipped.stdout === '' && shipped.status === 0, JSON.stringify(shipped.stdout))
 check('hook writes nothing to stderr on success', shipped.stderr === '', JSON.stringify(shipped.stderr))
 
 const custom = join(tmp, 'custom.md')
@@ -160,7 +154,7 @@ const snap = strict(runHook().stdout)
 check('hook with probe emits hints + snapshot', snap.text === `${full}\n\n${undefined}` ? false
   : snap.text?.startsWith(full) && snap.text.includes('<environment_snapshot>'), `${snap.text?.length} chars`)
 check('hook snapshot uses the initial template', snap.text?.includes('Environment snapshot of this machine, taken at session start.'), '')
-check('hook snapshot survives a failed probe', strict(runHook({ DSH_TOOL_HINTS_PROBE: '0' }).stdout).text === full, '')
+check('hook snapshot survives a failed probe', runHook({ DSH_TOOL_HINTS_PROBE: '0' }).stdout === '', '')
 
 rmSync(tmp, { recursive: true, force: true })
 console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`)

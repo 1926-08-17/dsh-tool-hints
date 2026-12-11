@@ -6,13 +6,13 @@
       "name": "dsh-tool-hints",
       "source": ".",
       "version": "3.0.0",
-      "description": "Injects a global reminder about the tools installed on this machine (uv/uvx for Python, gh for GitHub, and any hint you add) plus an automatic environment snapshot (node/npm/uv/cargo/fnm/gh versions and the system proxy state). The text lives in an editable hints.md beside the plugin.",
+      "description": "Injects an editable global reminder about the tools installed on this machine plus an automatic environment snapshot (node/npm/uv/cargo/fnm/gh versions and the system proxy state). The text lives in an editable hints.md beside the plugin.",
       "displayName": "Tool usage hints",
       "displayName_i18n": {
         "zh-CN": "工具使用提醒"
       },
       "description_i18n": {
-        "zh-CN": "会话开始时注入一条全局工具使用提醒：Python 强制走 uv/uvx（避开 Microsoft Store 假 python 桩），GitHub 建议用 gh CLI、必要时走 Clash 代理并注意下载体积。提示文本存放在插件目录下的 hints.md，可直接编辑。"
+        "zh-CN": "会话开始时注入一段可编辑的全局工具使用提醒，外加自动环境快照（node/npm/uv/cargo/fnm/gh 版本与系统代理状态）。提示文本存放在插件目录下的 hints.md，可直接编辑。"
       },
       "category": "developer-tools",
       "tags": [
