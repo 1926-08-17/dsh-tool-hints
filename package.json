@@ -1,9 +1,9 @@
 {
   "name": "dsh-tool-hints",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
-  "description": "Injects one global system-prompt reminder about how to use the tools installed on this machine (uv/uvx for Python, gh for GitHub, and any hint the user adds). The text lives in an editable hints.md beside the package. One package, two hosts: a DSH plugin (index.js) and a ZCode plugin (.zcode-plugin, SessionStart hook), both reading the same hints.md.",
+  "description": "Publishes a durable environment snapshot (tool versions and system proxy state) to the model as a user message, via agent/pre-step on DSH and a SessionStart hook on ZCode. One package, two hosts, one probe/render core.",
   "exports": {
     ".": "./index.js",
     "./package.json": "./package.json",
@@ -14,7 +14,6 @@
     "index.js",
     "probe.js",
     "render.js",
-    "hints.md",
     "cordis.patch.yml",
     "locale/en.json",
     "locale/zh.json",
@@ -30,10 +29,10 @@
     "dsh-plugin",
     "zcode",
     "zcode-plugin",
-    "system-prompt",
-    "hints",
-    "uv",
-    "gh"
+    "environment",
+    "snapshot",
+    "tool-versions",
+    "proxy"
   ],
   "engines": {
     "node": "^22.19.0 || >=24.0.0",

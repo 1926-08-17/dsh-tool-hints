@@ -1,7 +1,7 @@
 {
   "name": "dsh-tool-hints",
-  "version": "3.0.0",
-  "description": "Injects one global reminder about the tools installed on this machine (uv/uvx for Python, gh for GitHub, and any hint you add) at session start. The text lives in an editable hints.md beside the plugin; the same package also runs as a DSH (DeepSeek Harness) plugin.",
+  "version": "4.0.0",
+  "description": "Publishes a durable environment snapshot (node/npm/uv/cargo/fnm/gh versions and the system proxy state) to the model as user-message context at session start. The same package also runs as a DSH (DeepSeek Harness) plugin that additionally re-publishes whenever an environment fact changes.",
   "author": {
     "name": "bjyuanhao"
   }
