@@ -108,3 +108,57 @@
 - 目录反复重发或从不更新 → 查 digest 比对逻辑（entries + incomplete 参与 digest）。
 - 想自定义目录注入文本/结构 → `dsh-tool-skill` 的 `renderCatalogMessage` / `renderCatalogUpdate` 是唯一生产点；`source.entries` 是持久化的结构化镜像。
 - 会话日志里找注入：搜 `source.kind`（`skill-catalog` / `runtime-context` / `agent-instructions` / `skill-invocation`），不要搜文本标签。
+
+## 7. 案例研究：dsh-tool-hints v3.0.0 的两个注入 bug（已修复）
+
+修复提交 `5628473`。两个 bug 都属于"开发时不可见、只在特定路径爆炸"的类型，
+是任何写 `agent/pre-step` 注入的插件都会踩的坑。
+
+### Bug 1：`ctx.inject(['agent'])` 等待不存在的 service —— 永远 PENDING
+
+- **症状**：session 日志里 0 条 environment snapshot；插件不报错，安静地什么都不做。
+- **根因**：`ctx.inject(services, cb)` 的 fiber 会等 `services` 数组里每个 service 被
+  register 才执行 cb。写的是 `agent`，但 DSH 实际注册的是 `agents` / `agentLoop` —— **没有
+  名为 `agent` 的 service**。fiber 永远 PENDING，监听器从未注册。
+- **教训**：
+  1. `inject` 的 service 名必须逐一验证（`cordis_inspect_list` 或读宿主代码），拼写近似≠存在；
+  2. **agent-scoped 事件不需要 inject**：`agent/pre-step` 由 scope filter 按 agent 分发，
+    直接 `ctx.on('agent/pre-step', listener, tag)` 即可，零 service 依赖。
+- **修法**：删掉 `ctx.inject(['agent'], …)` 包裹，顶层直接 `ctx.on(...)`（index.js:256）。
+
+### Bug 2：裸 message 能 append，但弄坏 session resume —— 最危险的缺陷
+
+- **症状**：注入"成功"（消息进了 messages 数组、进了日志），但会话恢复/重启时整个
+  session 拒绝加载。
+- **根因**：消息校验是不对称的。
+  - **append 路径**（`planSurfaceEvent`，dsh-session/src/surface.ts:507）只查 seq 连续性
+    和 surface 元数据，**不查 message 形状**；
+  - **seed/resume 路径**（dsh-session/src/index.ts:337 的 `assertMessageEventShape`）对
+    每条 `user/message` 要求：非空字符串 `id` + 非空 `source.kind`。
+  - 于是 `decision.messages.push({role:'user', content})` 这种裸 push 平时畅通无阻，
+    resume 时整条日志被拒（"lacks an identified message" / "invalid source"），bricking。
+- **教训**：**append 成功 ≠ resume 安全**。任何经 `decision.messages` 注入的消息都必须带
+  `id: randomUUID()` 和 `source: {kind: '<producer>'}`；验证方法不是看注入是否出现，而是
+  杀掉会话再 resume。
+- **修法**（index.js:241-252）：
+  ```js
+  decision.messages.push({
+    role: 'user',
+    id: randomUUID(),
+    content: [{ type: 'text', text }],
+    source: { kind: 'tool-hints' },
+  })
+  ```
+
+### 排查手法（可复用）
+
+1. **先确认"没注入"还是"注入了但看不见"**：解压 `session.v4.jsonl.zstd`
+   （`uvx --with zstandard`，注意要 `io.TextIOWrapper` 包住 zstd 流），按 `source.kind`
+   搜，不要搜文本标签。
+2. **service 存在性**：`cordis_inspect_list` 列出全部 provider/service —— 名字对不上
+   就是这个 bug 的指纹。
+3. **resume 安all**：本地单测全绿不代表安全；构造带裸 message 的日志跑
+   `assertMessageEventShape`，或直接杀会话重开。
+4. **assume-unchanged 陷阱**（本次额外发现）：仓库所有文件曾被 `git update-index
+   --assume-unchanged` 标记，导致所有修改在 `git status`/`git diff` 里隐形。排查
+   "改了但 git 看不见"先跑 `git ls-files -v | grep '^[a-z]'`。
