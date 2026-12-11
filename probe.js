@@ -42,8 +42,10 @@ const TOOLS = [
   { key: 'gh', name: 'gh', args: ['--version'] },
 ]
 
-/** Per-probe budget. A hung binary settles as `unknown`, never leaks. */
-const PROBE_TIMEOUT_MS = 5_000
+/** Per-probe budget. A hung binary settles as `unknown`, never leaks.
+ * Exported so the packaging tests can check the ZCode hook's own budget
+ * against it. */
+export const PROBE_TIMEOUT_MS = 5_000
 
 /** Registry key holding the Windows per-user system proxy. */
 const PROXY_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'
@@ -187,10 +189,13 @@ export async function probeEnvironment(options = {}) {
     return probeEnvironment.cache.data
   }
 
-  const toolEntries = await Promise.all(
-    TOOLS.map(async tool => ({ key: tool.key, value: await probeTool(tool, options.timeoutMs) })),
-  )
-  const proxyEntry = await probeProxy()
+  // Tools and proxy probe run together: the ZCode SessionStart hook waits
+  // for this call inline under a fixed budget, so the worst case is ONE
+  // probe timeout, not one per phase.
+  const [toolEntries, proxyEntry] = await Promise.all([
+    Promise.all(TOOLS.map(async tool => ({ key: tool.key, value: await probeTool(tool, options.timeoutMs) }))),
+    probeProxy(),
+  ])
   const data = { entries: [...toolEntries, proxyEntry], probedAt: now }
   probeEnvironment.cache = { data, expiresAt: now + Math.max(0, ttlMs) }
   return data

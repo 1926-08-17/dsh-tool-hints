@@ -103,7 +103,12 @@ export async function apply(ctx, config) {
       return decision
     }
 
-    ctx.on('agent/pre-step', listener, 'dsh-tool-hints: environment snapshot')
+    // Two arguments only: cordis `on(name, listener, options?)` takes listener
+    // options in third position (`boolean | { prepend?, global? }`), not a
+    // label. A string there is not an object, so it becomes
+    // `{ prepend: <string> }` — truthy, which silently moves this listener to
+    // the FRONT of the waterfall.
+    ctx.on('agent/pre-step', listener)
     logger.info?.(`${tag} environment snapshot active (agent/pre-step, ttl ${probeTtlMs ?? '10min'})`)
   } catch (error) {
     logger.warn?.(`${tag} snapshot registration failed: ${error?.message ?? error}`)

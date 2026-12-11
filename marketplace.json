@@ -1,27 +1,27 @@
 {
   "name": "dsh-tool-hints",
-  "description": "Single-plugin market for dsh-tool-hints, a tool-usage hints plugin that runs on both DSH (DeepSeek Harness) and ZCode from one repository.",
+  "description": "Single-plugin market for dsh-tool-hints, an environment snapshot plugin that runs on both DSH (DeepSeek Harness) and ZCode from one repository.",
   "plugins": [
     {
       "name": "dsh-tool-hints",
       "source": ".",
-      "version": "3.0.0",
-      "description": "Injects an editable global reminder about the tools installed on this machine plus an automatic environment snapshot (node/npm/uv/cargo/fnm/gh versions and the system proxy state). The text lives in an editable hints.md beside the plugin.",
-      "displayName": "Tool usage hints",
+      "version": "4.0.1",
+      "description": "Publishes a durable environment snapshot (node/npm/uv/cargo/fnm/gh versions and the system proxy state) to the model as a user message — at session start and again whenever a fact changes.",
+      "displayName": "Environment snapshot",
       "displayName_i18n": {
-        "zh-CN": "工具使用提醒"
+        "zh-CN": "环境快照"
       },
       "description_i18n": {
-        "zh-CN": "会话开始时注入一段可编辑的全局工具使用提醒，外加自动环境快照（node/npm/uv/cargo/fnm/gh 版本与系统代理状态）。提示文本存放在插件目录下的 hints.md，可直接编辑。"
+        "zh-CN": "在会话开始时（以及环境中任何事实变化时）向模型发布一条持久的用户消息，内容为本机工具（node/npm/uv/cargo/fnm/gh）版本与系统代理状态的快照。"
       },
       "category": "developer-tools",
       "tags": [
         "dsh",
         "zcode",
-        "system-prompt",
-        "hints",
-        "uv",
-        "gh"
+        "environment",
+        "snapshot",
+        "tool-versions",
+        "proxy"
       ],
       "repository": "https://github.com/1926-08-17/dsh-tool-hints.git",
       "license": "MIT"

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Tool usage hints",
-    "description": "Injects one editable block of tool-usage reminder into the global system prompt. The prompt text lives in an editable hints.md beside the plugin, so editing it changes what the model sees on its next step without a restart. The same package also installs as a ZCode plugin reading the same hints.md."
+    "title": "Environment snapshot",
+    "description": "Publishes a durable environment snapshot (node/npm/uv/cargo/fnm/gh versions and the system proxy state) to the model as a user message at session start, and again whenever a fact changes. The same package also installs as a ZCode plugin that emits the same snapshot through a SessionStart hook."
   }
 }

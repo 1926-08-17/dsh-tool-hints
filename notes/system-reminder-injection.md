@@ -123,8 +123,11 @@
 - **教训**：
   1. `inject` 的 service 名必须逐一验证（`cordis_inspect_list` 或读宿主代码），拼写近似≠存在；
   2. **agent-scoped 事件不需要 inject**：`agent/pre-step` 由 scope filter 按 agent 分发，
-    直接 `ctx.on('agent/pre-step', listener, tag)` 即可，零 service 依赖。
-- **修法**：删掉 `ctx.inject(['agent'], …)` 包裹，顶层直接 `ctx.on(...)`（index.js:256）。
+     直接 `ctx.on('agent/pre-step', listener)` 即可，零 service 依赖。（更正：cordis 的
+     `on(name, listener, options?)` 第三参数是监听器选项 `boolean | { prepend?, global? }`，
+     不是 tag；传字符串会变成 `{ prepend: <字符串> }`，truthy，会把监听器悄悄插到瀑布
+     最前面。v4.0.1 已改为两参数调用。）
+- **修法**：删掉 `ctx.inject(['agent'], …)` 包裹，顶层直接 `ctx.on(...)`（当时 index.js:256；v4 起在 index.js:111）。
 
 ### Bug 2：裸 message 能 append，但弄坏 session resume —— 最危险的缺陷
 
@@ -140,7 +143,7 @@
 - **教训**：**append 成功 ≠ resume 安全**。任何经 `decision.messages` 注入的消息都必须带
   `id: randomUUID()` 和 `source: {kind: '<producer>'}`；验证方法不是看注入是否出现，而是
   杀掉会话再 resume。
-- **修法**（index.js:241-252）：
+- **修法**（当时 index.js:241-252；v4 起在 index.js:97-102）：
   ```js
   decision.messages.push({
     role: 'user',
