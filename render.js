@@ -1,21 +1,27 @@
 /**
- * dsh-tool-hints — snapshot digest, diff, and the fixed templates.
+ * dsh-tool-hints — catalog shaping, digest, diff, and the fixed templates.
  *
- * The message shape follows the skill-catalog pattern exactly:
- *   - `digestEntries` hashes the STRUCTURED facts (key/value pairs plus the
- *     incomplete flag), never the rendered prose — wording iterations
- *     therefore never trigger a re-send, exactly like the skill catalog's
- *     digest over entries + incomplete.
+ * The plugin publishes an "available CLI" CATALOG, not a snapshot: only the
+ * tools whose version was actually read are listed. A tool that is absent
+ * from PATH (`not installed`) or whose probe failed (`unknown`) is simply
+ * not an entry — the catalog never lists a tool it could not confirm.
+ * A failed probe is still made explicit through the `incomplete` flag.
+ *
+ * The message shape follows the official skill-catalog pattern exactly
+ * (`@deepseek-ai/dsh-tool-skill`, the reference implementation this plugin
+ * is aligned with):
+ *   - `toCatalog` turns the raw probe facts into `{ name, description }`
+ *     entries — the shape the DSH chat UI's `catalogEntries()` reads.
+ *   - `digestEntries` hashes the STRUCTURED entries plus the incomplete
+ *     flag, never the rendered prose — wording iterations therefore never
+ *     trigger a re-send, exactly like the skill catalog's digest.
  *   - hardcoded templates (initial / replacement); only the entries block
  *     and the one-line change anchor are data.
- *   - the change anchor ("uv newly installed: 0.9.7") is rendered data:
- *     it is derived from the diff at render time and is NOT part of the
- *     digest, so anchor wording never re-sends a snapshot either.
- *   - `incomplete: true` marks a snapshot taken while at least one probe
- *     failed (`unknown`); it adds an explicit warning line and participates
- *     in the digest, so recovery from a failed probe triggers exactly one
- *     replacement message (the same trick as the official catalog's
- *     incomplete flag).
+ *   - the change anchor is rendered data derived from the diff at render
+ *     time and is NOT part of the digest.
+ *   - `incomplete: true` marks a catalog taken while at least one probe
+ *     failed; it adds an explicit warning (naming no tool) and participates
+ *     in the digest, so recovery publishes exactly one further replacement.
  *
  * Pure Node, zero cordis imports (shared with the ZCode half).
  *
@@ -24,23 +30,49 @@
 
 import { createHash } from 'node:crypto'
 
+/** Value of a fact whose binary is not on PATH. */
+export const NOT_INSTALLED = 'not installed'
+
 /** Value of a fact whose probe failed (timeout, non-zero exit, EACCES…). */
 export const UNKNOWN = 'unknown'
 
 /**
- * Stable digest over the structured facts. `JSON.stringify` on the plain
- * `[key, value]` arrays makes entry boundaries exact (the same trick the
- * skill catalog uses: quoting removes separator ambiguity). The incomplete
- * flag prefixes the hash so a recovery from a failed probe changes the
- * digest even when the readable entries are identical.
+ * Shape the raw probe facts into the published catalog.
  *
- * @param {Array<{key: string, value: string}>} entries
- * @param {boolean} [incomplete] any probe failed in this snapshot
+ * Only confirmed facts become entries: `not installed` and `unknown` are
+ * dropped, so the catalog is exactly "the CLI tools this machine was seen to
+ * have". The system proxy entry rides along as an ordinary entry whenever its
+ * registry read succeeded. `incomplete` records that something was dropped
+ * because it could not be read (never because it was absent).
+ *
+ * @param {Array<{key: string, value: string}>} probeEntries raw probe facts
+ * @returns {{ entries: Array<{name: string, description: string}>, incomplete: boolean }}
+ */
+export function toCatalog(probeEntries) {
+  const entries = []
+  let incomplete = false
+  for (const entry of probeEntries ?? []) {
+    if (entry.value === UNKNOWN) incomplete = true
+    if (entry.value === NOT_INSTALLED || entry.value === UNKNOWN) continue
+    entries.push({ name: entry.key, description: entry.value })
+  }
+  return { entries, incomplete }
+}
+
+/**
+ * Stable digest over the structured entries. `JSON.stringify` on the plain
+ * `[name, description]` arrays makes entry boundaries exact (the same trick
+ * the skill catalog uses: quoting removes separator ambiguity). The incomplete
+ * flag prefixes the hash so a recovery from a failed probe changes the digest
+ * even when the readable entries are identical.
+ *
+ * @param {Array<{name: string, description: string}>} entries
+ * @param {boolean} [incomplete] any probe failed in this catalog
  * @returns {string} hex sha256
  */
 export function digestEntries(entries, incomplete = false) {
   const canonical = (entries ?? [])
-    .map(entry => JSON.stringify([entry.key, entry.value]))
+    .map(entry => JSON.stringify([entry.name, entry.description]))
     .join('\n')
   return createHash('sha256')
     .update(incomplete ? 'incomplete\n' : '')
@@ -49,106 +81,103 @@ export function digestEntries(entries, incomplete = false) {
 }
 
 /**
- * Diff two entry sets into human change descriptions.
+ * Diff two catalogs into human change descriptions.
  *
- * @param {Array<{key: string, value: string}>} before
- * @param {Array<{key: string, value: string}>} after
+ * A name that appears or disappears while either side is `incomplete` is
+ * worded as a readability change, not an install/uninstall: a dropped entry
+ * may be a failed probe, and an added one may be a recovered probe. Only a
+ * complete-to-complete transition claims the tool was installed or removed.
+ *
+ * @param {Array<{name: string, description: string}>} before
+ * @param {Array<{name: string, description: string}>} after
+ * @param {{ beforeIncomplete?: boolean, afterIncomplete?: boolean }} [options]
  * @returns {string[]} zero or more one-line change descriptions
  */
-export function diffEntries(before = [], after = []) {
-  const beforeMap = new Map(before.map(entry => [entry.key, entry.value]))
-  const afterMap = new Map(after.map(entry => [entry.key, entry.value]))
+export function diffEntries(before = [], after = [], { beforeIncomplete = false, afterIncomplete = false } = {}) {
+  const beforeMap = new Map(before.map(entry => [entry.name, entry.description]))
+  const afterMap = new Map(after.map(entry => [entry.name, entry.description]))
   const changes = []
-  for (const [key, value] of afterMap) {
-    const old = beforeMap.get(key)
-    if (old === value) continue
-    changes.push(describeChange(key, old, value))
+  for (const [name, now] of afterMap) {
+    const old = beforeMap.get(name)
+    if (old === now) continue
+    if (old === undefined) {
+      changes.push(beforeIncomplete ? `${name} now listed: ${now}` : `${name} newly installed: ${now}`)
+      continue
+    }
+    changes.push(`${name} updated: ${old} → ${now}`)
+  }
+  for (const [name, old] of beforeMap) {
+    if (afterMap.has(name)) continue
+    changes.push(afterIncomplete ? `${name} not confirmed (was ${old})` : `${name} uninstalled (was ${old})`)
   }
   return changes
 }
 
-const NOT_INSTALLED = 'not installed'
-
-/** One change, in the model-facing vocabulary established during design. */
-function describeChange(key, old, now) {
-  if (old === undefined || old === UNKNOWN) {
-    // First sighting of this key is not a "change" the model can act on;
-    // an unknown previous state is not a transition. Only a genuine
-    // not-installed → installed crossing says "newly installed".
-    if (old === undefined) return `${key}: ${now}`
-    return now === NOT_INSTALLED ? `${key} is no longer readable (${now})` : `${key}: ${now}`
-  }
-  if (old === NOT_INSTALLED && now !== NOT_INSTALLED && now !== UNKNOWN) {
-    return `${key} newly installed: ${now}`
-  }
-  if (now === NOT_INSTALLED && old !== NOT_INSTALLED && old !== UNKNOWN) {
-    return `${key} uninstalled (was ${old})`
-  }
-  return `${key} updated: ${old} → ${now}`
-}
-
-/** The warning line appended to an incomplete snapshot. */
+/** The warning line appended to an incomplete catalog. It names no tool. */
 const INCOMPLETE_NOTICE =
-  'Environment discovery is incomplete: at least one fact could not be probed and reads `unknown`. Do not treat `unknown` as "not installed"; the probe will be retried and a replacement snapshot follows when it recovers.'
+  'CLI discovery is incomplete: at least one probed tool could not be read and is therefore not listed. Do not conclude it is missing; the probe will be retried and a replacement catalog follows when it recovers.'
 
-/** Render the entries block, one line per fact, fixed order preserved. */
+/** Render the entries block, one line per tool, catalog order preserved. */
 function renderEntries(entries) {
-  return (entries ?? []).map(entry => `- ${entry.key}: ${entry.value}`).join('\n')
+  return (entries ?? []).map(entry => `- \`${entry.name}\`: ${entry.description}`).join('\n')
 }
+
+/** The framing and guidance shared by both templates. */
+const TAIL = [
+  'Anything not listed was not detected on PATH (or could not be probed): do',
+  'not assume it exists. If you need a tool\'s location, discover it with',
+  '`which <name>` — do not guess.',
+]
 
 /**
- * The INITIAL template: first snapshot of a session. No "replaces"
+ * The INITIAL template: first catalog of a session. No "replaces"
  * declaration — there is nothing earlier to replace.
  *
- * @param {Array<{key: string, value: string}>} entries
+ * @param {Array<{name: string, description: string}>} entries
  * @param {{incomplete?: boolean}} [options]
  * @returns {string}
  */
 export function renderInitial(entries, { incomplete = false } = {}) {
   return [
     '<system-reminder>',
-    'Environment snapshot of this machine, taken at session start.',
-    'It stays valid until a replacement snapshot appears:',
+    'The following CLI tools are available on this machine. Versions were probed',
+    'at session start; this list stays valid until a replacement catalog appears:',
     '',
-    '<environment_snapshot>',
+    '<available_cli>',
     renderEntries(entries),
-    '</environment_snapshot>',
+    '</available_cli>',
     '',
     ...incomplete ? [INCOMPLETE_NOTICE, ''] : [],
-    'Treat these as the current facts about the tools and network on this',
-    'machine; prefer them over assumptions from training data. If you need a',
-    "tool's location, discover it with `which <name>` — do not guess.",
+    ...TAIL,
     '</system-reminder>',
   ].join('\n')
 }
 
 /**
- * The REPLACEMENT template: the environment changed mid-session. The change
- * anchor names what changed; the snapshot is still FULL — the model never
+ * The REPLACEMENT template: the catalog changed mid-session. The change
+ * anchor names what changed; the catalog is still FULL — the model never
  * has to merge deltas by hand.
  *
- * @param {Array<{key: string, value: string}>} entries
+ * @param {Array<{name: string, description: string}>} entries
  * @param {string[]} changes zero or more one-line change descriptions
  * @param {{incomplete?: boolean}} [options]
  * @returns {string}
  */
 export function renderReplacement(entries, changes = [], { incomplete = false } = {}) {
   const anchor = changes.length === 0
-    ? 'Environment changed.'
-    : `Environment changed (${changes.join('; ')}).`
+    ? 'The available CLI catalog changed.'
+    : `The available CLI catalog changed (${changes.join('; ')}).`
   return [
     '<system-reminder>',
-    `${anchor} This snapshot replaces every earlier environment snapshot`,
-    'in this session:',
+    `${anchor} This complete catalog replaces every earlier CLI list in this`,
+    'session:',
     '',
-    '<environment_snapshot>',
+    '<available_cli>',
     renderEntries(entries),
-    '</environment_snapshot>',
+    '</available_cli>',
     '',
     ...incomplete ? [INCOMPLETE_NOTICE, ''] : [],
-    'Treat these as the current facts about the tools and network on this',
-    'machine; prefer them over assumptions from training data. If you need a',
-    "tool's location, discover it with `which <name>` — do not guess.",
+    ...TAIL,
     '</system-reminder>',
   ].join('\n')
 }

@@ -1,9 +1,9 @@
 {
   "name": "dsh-tool-hints",
-  "version": "4.1.0",
+  "version": "5.0.0",
   "private": true,
   "type": "module",
-  "description": "Publishes a durable environment snapshot (tool versions and system proxy state) to the model as a user message, via agent/pre-step on DSH and a SessionStart hook on ZCode. One package, two hosts, one probe/render core.",
+  "description": "Publishes a durable catalog of the CLI tools available on this machine (only tools whose version was actually read, plus the system proxy state) to the model as a user message, via agent/pre-step on DSH and a SessionStart hook on ZCode. One package, two hosts, one probe/render core.",
   "exports": {
     ".": "./index.js",
     "./package.json": "./package.json",
@@ -30,13 +30,14 @@
     "zcode",
     "zcode-plugin",
     "environment",
-    "snapshot",
+    "catalog",
+    "cli",
     "tool-versions",
     "proxy"
   ],
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.2-rc.1 <0.3.0"
+    "dsh": ">=0.2.2-rc.1 <0.5.0-0"
   },
   "dsh": {
     "bundle": {

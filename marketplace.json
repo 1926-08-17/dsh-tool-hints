@@ -5,21 +5,22 @@
     {
       "name": "dsh-tool-hints",
       "source": ".",
-      "version": "4.1.0",
-      "description": "Publishes a durable environment snapshot (node/npm/uv/cargo/fnm/gh versions and the system proxy state) to the model as a user message — at session start and again whenever a fact changes.",
-      "displayName": "Environment snapshot",
+      "version": "5.0.0",
+      "description": "Publishes a durable catalog of the CLI tools available on this machine (node/npm/uv/cargo/fnm/gh — only those actually detected — and the system proxy state) to the model as a user message — at session start and again whenever the catalog changes.",
+      "displayName": "CLI catalog",
       "displayName_i18n": {
-        "zh-CN": "环境快照"
+        "zh-CN": "CLI 工具清单"
       },
       "description_i18n": {
-        "zh-CN": "在会话开始时（以及环境中任何事实变化时）向模型发布一条持久的用户消息，内容为本机工具（node/npm/uv/cargo/fnm/gh）版本与系统代理状态的快照。"
+        "zh-CN": "在会话开始时（以及清单变化时）向模型发布一条持久的用户消息，内容为本机可用的 CLI 工具（node/npm/uv/cargo/fnm/gh，仅列实际检测到的）与系统代理状态。"
       },
       "category": "developer-tools",
       "tags": [
         "dsh",
         "zcode",
         "environment",
-        "snapshot",
+        "catalog",
+        "cli",
         "tool-versions",
         "proxy"
       ],

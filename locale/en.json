@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Environment snapshot",
-    "description": "Publishes a durable environment snapshot (node/npm/uv/cargo/fnm/gh versions and the system proxy state) to the model as a user message at session start, and again whenever a fact changes. The same package also installs as a ZCode plugin that emits the same snapshot through a SessionStart hook."
+    "title": "CLI catalog",
+    "description": "Publishes a durable catalog of the CLI tools available on this machine (node/npm/uv/cargo/fnm/gh — only those actually detected — and the system proxy state) to the model as a user message at session start, and again whenever the catalog changes. The same package also installs as a ZCode plugin that emits the same catalog through a SessionStart hook."
   }
 }

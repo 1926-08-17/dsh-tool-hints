@@ -188,7 +188,9 @@ plugin_manager: action=install_bundle, target=<本仓库绝对路径>
 
 ## 5. DSH 版本升级流程（upgrading.md 方法）
 
-`engines.dsh: ">=0.2.2-rc.1 <0.3.0"` 只是**候选范围**，不是起点版本。
+`engines.dsh: ">=0.2.2-rc.1 <0.5.0-0"`（v5.0.0 起）只是**候选范围**，不是起点版本。
+上界用 `<0.5.0-0` 而不是 `<0.5.0`：DSH 用 `includePrerelease: true` 匹配，
+`<0.5.0` 会放过 `0.5.0-alpha.1` 这类预发布版。
 用户升级 DSH 时：
 
 1. **目标版本**：运行安装的 `DSH_INSTALL_DIR/package.json` 版本。

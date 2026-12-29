@@ -35,6 +35,13 @@ test('versions agree across package.json, manifest and marketplace listing', () 
   assert.equal(listing.version, pkg.version)
 })
 
+test('engines.dsh accepts the running 0.4.x line and stops before 0.5.0 prereleases', () => {
+  // Pinned literally: the range is matched by DSH's own semver with
+  // includePrerelease. `<0.5.0-0` is semver's caret upper bound for 0.x and
+  // excludes 0.5.0 prereleases, which `<0.5.0` alone would let through.
+  assert.equal(pkg.engines.dsh, '>=0.2.2-rc.1 <0.5.0-0')
+})
+
 test('package.json `files` lists only paths that exist', () => {
   for (const file of pkg.files) {
     assert.ok(existsSync(join(ROOT, file)), `files entry is missing on disk: ${file}`)

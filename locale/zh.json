@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "环境快照",
-    "description": "在会话开始时（以及环境中任何事实变化时）向模型发布一条持久的用户消息，内容为本机工具（node/npm/uv/cargo/fnm/gh）版本与系统代理状态的快照。同一份包也可作为 ZCode 插件安装，通过 SessionStart 钩子发出同样的快照。"
+    "title": "CLI 工具清单",
+    "description": "在会话开始时（以及清单变化时）向模型发布一条持久的用户消息，内容为本机可用的 CLI 工具（node/npm/uv/cargo/fnm/gh，仅列实际检测到的）与系统代理状态。同一份包也可作为 ZCode 插件安装，通过 SessionStart 钩子发出同样的清单。"
   }
 }
