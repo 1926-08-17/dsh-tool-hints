@@ -114,7 +114,7 @@ ZCode 按以下顺序发现插件（**先到先得**，整个子系统受 `plugi
 
 | # | 禁止 | 后果 | 出处 |
 |---|---|---|---|
-| 1 | 删除/改名/搬动 `hooks/hooks.json` | 插件在 ZCode 上"已启用但完全失效"（`hookDetails: []`），无任何报错 | v4.0.0（d0e4e8b）删过它，4.0.1（2b2d04d）才修复 |
+| 1 | 删除/改名/搬动 `hooks/hooks.json` | 插件在 ZCode 上"已启用但完全失效"（`hookDetails: []`），无任何报错 | v4.0.0（0aa1263，重写前 d0e4e8b）删过它，4.0.1（6fbc8fc，重写前 2b2d04d）才修复 |
 | 2 | 在 manifest 里声明 `hooks.json` | "Duplicate plugin hooks file ignored" 警告 | 加载器实测 |
 | 3 | 使用 7 个事件之外的名字 | `plugin_hook_unsupported_event` 警告 + 条目被丢弃，静默失效 | 2026-12-11 实测（§7.4） |
 | 4 | 钩子 `args` 写死绝对路径 | 换机器/安装路径即失效；路径逃逸/绝对路径会被组件校验拒绝 | 加载器行为 |
@@ -243,5 +243,5 @@ node scripts/session-start.mjs   # 期望：约 631 字节 JSON，additionalCont
   `C:\Users\aminoac\.zcode\cli\plugins\cache\zcode-plugins-official\` 下。
 - 加载器事实来源：`C:/Program Files/ZCode/resources/glm/zcode.cjs`（ZCode 0.18.4）——
   支持事件表、hook schema、`${ZCODE_PLUGIN_ROOT}` 展开、重复文件警告、诊断码均可复读验证。
-- 本仓库事故 commit：5628473（v3 裸消息/幽灵服务两 bug）、d0e4e8b（v4.0.0 删 hooks.json → 静默失效）、
-  2b2d04d（v4.0.1 修复 + 契约测试落地）。
+- 本仓库事故 commit（现行哈希，括号内为重写前）：a7d5397（5628473，v3 裸消息/幽灵服务两 bug）、0aa1263（d0e4e8b，v4.0.0 删 hooks.json → 静默失效）、
+  6fbc8fc（重写前 2b2d04d，v4.0.1 修复 + 契约测试落地）。
