@@ -1,6 +1,6 @@
 {
   "name": "dsh-tool-hints",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "private": true,
   "type": "module",
   "description": "Publishes a durable catalog of the CLI tools available on this machine (only tools whose version was actually read, plus the system proxy state) to the model as a user message, via agent/pre-step on DSH and a SessionStart hook on ZCode. One package, two hosts, one probe/render core.",

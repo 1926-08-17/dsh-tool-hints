@@ -1,6 +1,6 @@
 {
   "name": "dsh-tool-hints",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "description": "Publishes a durable catalog of the CLI tools available on this machine (node/npm/uv/cargo/fnm/gh — only those actually detected — and the system proxy state) to the model as user-message context at session start. The same package also runs as a DSH (DeepSeek Harness) plugin that additionally re-publishes whenever the catalog changes.",
   "author": {
     "name": "homo"

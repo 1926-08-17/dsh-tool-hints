@@ -37,6 +37,8 @@ The durable message uses the official **`catalog` form** — the same shape as t
 
 so the DSH chat UI renders it as a named list rather than opaque text.
 
+In the model-facing text the proxy gets its own tag: `<available_cli>` lists CLI tools only, and `<system_proxy>` reports the proxy state with a one-line meaning of `ON`/`OFF`. Both live in the same durable catalog, so a change to either republishes exactly like a tool change.
+
 ## How it publishes
 
 A digest over the structured entries (never over rendered prose) decides whether to send. The first step of an agent gets the initial template; a later step only gets a message when the catalog actually changed, and that message is a full replacement with a one-line change anchor (`uv updated: 0.9.21 → 0.9.22`). Wording edits to the templates never trigger a resend.

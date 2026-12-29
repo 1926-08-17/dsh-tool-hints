@@ -132,9 +132,48 @@ test('initial template: available-CLI framing, only confirmed tools, no replaces
   assert.match(text, /<available_cli>/)
   assert.doesNotMatch(text, /replaces/)
   assert.match(text, /- `node`: v24\.22\.2/)
-  assert.match(text, /- `system proxy`: ON 127\.0\.0\.1:7897/)
   assert.doesNotMatch(text, /not installed/)
   assert.doesNotMatch(text, /\bunknown\b/)
+})
+
+/** The text between two tags, for asserting what lives where. */
+const between = (text, tag) => {
+  const match = text.match(new RegExp(`<${tag}>\\n([\\s\\S]*?)\\n</${tag}>`))
+  assert.ok(match, `<${tag}> block missing`)
+  return match[1]
+}
+
+test('templates: the proxy has its own tag; <available_cli> lists CLI tools only', () => {
+  const initial = renderInitial(base)
+  const cli = between(initial, 'available_cli')
+  assert.match(cli, /- `node`: v24\.22\.2/)
+  assert.doesNotMatch(cli, /system proxy/, 'the proxy is not a CLI tool')
+  const proxy = between(initial, 'system_proxy')
+  assert.match(proxy, /System proxy \(Windows Internet Settings\): ON 127\.0\.0\.1:7897/)
+  assert.match(proxy, /"ON <server>" routes outbound requests through that server; "OFF" connects directly\./)
+  // The proxy tag follows the CLI block, and the replacement template
+  // carries the same split while its anchor still names the proxy change.
+  assert.ok(initial.indexOf('</available_cli>') < initial.indexOf('<system_proxy>'))
+  const replacement = renderReplacement(
+    base.map(describe('system proxy', 'OFF')),
+    diffEntries(base, base.map(describe('system proxy', 'OFF'))),
+  )
+  assert.match(replacement, /system proxy updated: ON 127\.0\.0\.1:7897 → OFF/)
+  assert.match(between(replacement, 'system_proxy'), /: OFF$/m)
+  assert.doesNotMatch(between(replacement, 'available_cli'), /system proxy/)
+})
+
+test('templates: no proxy tag when the proxy could not be read; no empty CLI block either', () => {
+  const cliOnly = base.filter(entry => entry.name !== 'system proxy')
+  const withoutProxy = renderInitial(cliOnly, { incomplete: true })
+  assert.doesNotMatch(withoutProxy, /<system_proxy>/)
+  assert.match(withoutProxy, /CLI discovery is incomplete/)
+  assert.doesNotMatch(withoutProxy, /\n\n\n/, 'omitting the proxy must not leave a doubled blank line')
+
+  const proxyOnly = renderInitial(base.filter(entry => entry.name === 'system proxy'))
+  assert.doesNotMatch(proxyOnly, /<available_cli>/)
+  assert.match(proxyOnly, /No probed CLI tool was detected on this machine\./)
+  assert.match(proxyOnly, /<system_proxy>/)
 })
 
 test('replacement template: anchor + replaces declaration + full catalog', () => {
@@ -142,7 +181,7 @@ test('replacement template: anchor + replaces declaration + full catalog', () =>
   const text = renderReplacement(base, changes)
   assert.match(text, /The available CLI catalog changed \(uv newly installed: 0\.9\.21\)\./)
   assert.match(text, /replaces every earlier CLI list in this\nsession:/)
-  for (const entry of base) {
+  for (const entry of base.filter(entry => entry.name !== 'system proxy')) {
     assert.ok(text.includes(`- \`${entry.name}\`: ${entry.description}`), `missing ${entry.name}`)
   }
 })

@@ -7,6 +7,11 @@
  * not an entry — the catalog never lists a tool it could not confirm.
  * A failed probe is still made explicit through the `incomplete` flag.
  *
+ * The system proxy is the one non-CLI entry. It rides in the same durable
+ * catalog (so digest, eviction and diff treat it like any other entry), but
+ * the model-facing text gives it its own `<system_proxy>` tag:
+ * `<available_cli>` lists CLI tools only.
+ *
  * The message shape follows the official skill-catalog pattern exactly
  * (`@deepseek-ai/dsh-tool-skill`, the reference implementation this plugin
  * is aligned with):
@@ -117,9 +122,41 @@ export function diffEntries(before = [], after = [], { beforeIncomplete = false,
 const INCOMPLETE_NOTICE =
   'CLI discovery is incomplete: at least one probed tool could not be read and is therefore not listed. Do not conclude it is missing; the probe will be retried and a replacement catalog follows when it recovers.'
 
-/** Render the entries block, one line per tool, catalog order preserved. */
-function renderEntries(entries) {
-  return (entries ?? []).map(entry => `- \`${entry.name}\`: ${entry.description}`).join('\n')
+/**
+ * The one catalog entry that is not a CLI tool: the OS system proxy. It is
+ * an ordinary durable entry (digest, eviction and diff treat it like any
+ * other), but the model-facing text gives it its own tag so
+ * `<available_cli>` lists only CLI tools.
+ */
+export const PROXY_ENTRY = 'system proxy'
+
+/** The `<available_cli>` block, or an explicit "none detected" line. */
+function renderCli(entries) {
+  const lines = (entries ?? [])
+    .filter(entry => entry.name !== PROXY_ENTRY)
+    .map(entry => `- \`${entry.name}\`: ${entry.description}`)
+  if (lines.length === 0) return ['No probed CLI tool was detected on this machine.']
+  return ['<available_cli>', ...lines, '</available_cli>']
+}
+
+/** The `<system_proxy>` block; nothing when the proxy could not be read. */
+function renderProxy(entries) {
+  const proxy = (entries ?? []).find(entry => entry.name === PROXY_ENTRY)
+  if (proxy === undefined) return []
+  return [
+    '<system_proxy>',
+    `System proxy (Windows Internet Settings): ${proxy.description}`,
+    '"ON <server>" routes outbound requests through that server; "OFF" connects directly.',
+    '</system_proxy>',
+  ]
+}
+
+/** The body shared by both templates: CLI block, then proxy, then warning. */
+function renderBody(entries, incomplete) {
+  const parts = [renderCli(entries), renderProxy(entries), incomplete ? [INCOMPLETE_NOTICE] : []]
+  return parts
+    .filter(part => part.length > 0)
+    .flatMap((part, index) => index === 0 ? part : ['', ...part])
 }
 
 /** The framing and guidance shared by both templates. */
@@ -143,11 +180,8 @@ export function renderInitial(entries, { incomplete = false } = {}) {
     'The following CLI tools are available on this machine. Versions were probed',
     'at session start; this list stays valid until a replacement catalog appears:',
     '',
-    '<available_cli>',
-    renderEntries(entries),
-    '</available_cli>',
+    ...renderBody(entries, incomplete),
     '',
-    ...incomplete ? [INCOMPLETE_NOTICE, ''] : [],
     ...TAIL,
     '</system-reminder>',
   ].join('\n')
@@ -172,11 +206,8 @@ export function renderReplacement(entries, changes = [], { incomplete = false } 
     `${anchor} This complete catalog replaces every earlier CLI list in this`,
     'session:',
     '',
-    '<available_cli>',
-    renderEntries(entries),
-    '</available_cli>',
+    ...renderBody(entries, incomplete),
     '',
-    ...incomplete ? [INCOMPLETE_NOTICE, ''] : [],
     ...TAIL,
     '</system-reminder>',
   ].join('\n')

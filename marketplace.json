@@ -5,7 +5,7 @@
     {
       "name": "dsh-tool-hints",
       "source": ".",
-      "version": "5.0.0",
+      "version": "5.0.1",
       "description": "Publishes a durable catalog of the CLI tools available on this machine (node/npm/uv/cargo/fnm/gh — only those actually detected — and the system proxy state) to the model as a user message — at session start and again whenever the catalog changes.",
       "displayName": "CLI catalog",
       "displayName_i18n": {
